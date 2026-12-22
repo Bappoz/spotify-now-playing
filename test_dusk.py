@@ -78,3 +78,12 @@ class TestDusk(unittest.TestCase):
         response.status_code = 200
         response.iter_content.return_value = [b"a"*65536]*80
         self.assertIsNone(dusk.artwork("https://i.scdn.co/large"))
+
+    @patch("api.dusk.requests.get")
+    def test_temporary_cover_error_is_not_cached(self, get):
+        response = get.return_value.__enter__.return_value
+        response.status_code = 503
+        for _ in range(2):
+            with self.assertRaises(OSError):
+                dusk.artwork("https://i.scdn.co/retry")
+        self.assertEqual(get.call_count, 2)

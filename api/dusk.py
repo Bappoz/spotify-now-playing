@@ -56,7 +56,7 @@ def artwork(url):
     buffer = BytesIO()
     with requests.get(url, timeout=3, allow_redirects=False, stream=True) as response:
         if response.status_code != 200:
-            return None
+            raise OSError("Album cover unavailable")
         for chunk in response.iter_content(65536):
             if buffer.tell() + len(chunk) > 5_000_000:
                 return None
