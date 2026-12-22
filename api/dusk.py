@@ -1,5 +1,8 @@
 """GitHub-safe record player. No remote SVG dependencies or client JavaScript."""
 from base64 import b64encode
+from pathlib import Path
+import colorsys
+import math
 from functools import lru_cache
 from io import BytesIO
 import re
@@ -67,21 +70,31 @@ def artwork(url):
         image.thumbnail((280, 280))
         out = BytesIO()
         image.convert("RGB").save(out, "JPEG", quality=86)
-    return b64encode(out.getvalue()).decode("ascii")
+    # An album-derived hue with bounded brightness keeps white labels readable.
+        sample = image.convert("RGB").resize((12, 12))
+        hsv = [colorsys.rgb_to_hsv(*(c/255 for c in rgb)) for rgb in sample.getdata()]
+        hue, saturation, _ = max(hsv, key=lambda h: h[1]*h[2])
+        tone = colorsys.hsv_to_rgb(hue, min(.82, saturation), .36)
+        return b64encode(out.getvalue()).decode("ascii"), "#%02x%02x%02x" % tuple(round(c*255) for c in tone)
 
 
-def widget():
+_phones = b64encode((Path(__file__).parent / "templates/phones.webp").read_bytes()).decode("ascii")
+_wave = [5 + round(31 * abs(math.sin(i*.19)*math.cos(i*.77)) + 6*abs(math.cos(i*1.38))) for i in range(73)]
+
+
+def widget(theme="dusk"):
     state, tracks = queue()
-    cover = None
+    cover, tone = None, "#69091e"
     if tracks and tracks[0].get("album_art_url"):
         try:
-            cover = artwork(tracks[0]["album_art_url"])
+            cover, tone = artwork(tracks[0]["album_art_url"]) or (cover, tone)
         except (requests.RequestException, OSError, ValueError, Image.DecompressionBombError):
             pass
     # Explicit XML escaping in template, strip invalid XML 1.0 controls first.
     rows = [{key: re.sub(r"[\x00-\x1f\ud800-\udfff\ufffe\uffff]", "", str(row.get(key) or ""))
              for key in ("track_name", "artist_name")} for row in tracks[:3]]
-    svg = render_template("dusk.svg", state=state, rows=rows, cover=cover,
+    svg = render_template("sound.svg" if theme == "sound" else "dusk.svg", state=state, rows=rows, cover=cover,
+                          tone=tone, wave=_wave, phones=_phones,
                           live=state == "Now playing")
     return Response(svg, mimetype="image/svg+xml",
                     headers={"Cache-Control": "public, max-age=15, s-maxage=30"})

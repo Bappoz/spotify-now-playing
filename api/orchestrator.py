@@ -597,9 +597,9 @@ def make_error_svg(message: str, status_code: int = 500) -> Response:
 @app.route("/with_parameters")
 def catch_all(path: str = "") -> Response:
     """Main route handler - serves the SVG widget."""
-    if request.args.get("theme") == "dusk":
+    if request.args.get("theme") in ("dusk", "sound"):
         from .dusk import widget
-        return widget()
+        return widget(request.args["theme"])
     # Validate and sanitize color parameters
     raw_background = request.args.get("background_color", "")
     raw_border = request.args.get("border_color", "")

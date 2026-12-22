@@ -87,3 +87,20 @@ class TestDusk(unittest.TestCase):
             with self.assertRaises(OSError):
                 dusk.artwork("https://i.scdn.co/retry")
         self.assertEqual(get.call_count, 2)
+
+    @patch("api.dusk.requests.get")
+    @patch.object(spotify, "_api_get")
+    def test_sound_embeds_album_and_changes_tint(self, get, download):
+        from pathlib import Path
+        track = song("A < B")
+        track["album"] = {"images": [{"url": "https://i.scdn.co/art"}]}
+        get.return_value = {"is_playing": True, "item": track}
+        response = download.return_value.__enter__.return_value
+        response.status_code = 200
+        response.iter_content.return_value = [Path("api/templates/phones.webp").read_bytes()]
+        data = self.client.get("/api/orchestrator?theme=sound").data
+        ET.fromstring(data)
+        self.assertIn(b"data:image/jpeg;base64", data)
+        self.assertNotIn(b"#69091e", data)
+        self.assertIn(b"A &lt; B", data)
+        self.assertIn(b'class="wave"', data)

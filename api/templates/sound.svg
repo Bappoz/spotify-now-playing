@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 778 224" width="778" height="224" role="img" aria-label="{{state}}">
+<title>{{state}}{% for row in rows %} · {{row.track_name|e}} — {{row.artist_name|e}}{% endfor %}</title>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;fill:#fff}
+.small{font-size:16px;fill:#ffffffef;font-weight:500}
+.title{font-size:32px;letter-spacing:-1px;font-weight:700}
+@media(prefers-reduced-motion:no-preference){
+.wave{transform-box:fill-box;transform-origin:center;animation:beat 1s ease-in-out alternate infinite}
+@keyframes beat{to{transform:scaleY(.32)}}
+}
+</style>
+<defs>
+<clipPath id="frame"><rect width="778" height="224" rx="28"/></clipPath>
+<clipPath id="cover"><rect x="23" y="23" width="178" height="178" rx="18"/></clipPath>
+<clipPath id="names"><rect x="232" width="310" height="224"/></clipPath>
+<clipPath id="artists"><rect x="554" width="196" height="224"/></clipPath>
+<clipPath id="wide"><rect x="232" width="505" height="224"/></clipPath>
+<linearGradient id="ink" x1=".1" y1="1" x2=".84" y2=".2"><stop stop-color="#100e13"/><stop offset="1" stop-color="{{tone}}"/></linearGradient>
+<linearGradient id="fade"><stop stop-color="#25020c"/><stop offset=".46" stop-color="#470311"/><stop offset=".75" stop-color="#680619" stop-opacity="0"/></linearGradient>
+</defs>
+<g clip-path="url(#frame)">
+{% if not rows %}
+<rect width="778" height="224" fill="#24020b"/>
+<image x="342" y="-82" width="436" height="436" href="data:image/webp;base64,{{phones}}"/>
+<rect width="778" height="224" fill="url(#fade)"/>
+<path d="M43 37v14m6-18v22m6-26v30m6-24v18m6-15v12" stroke="#ffa5aa" stroke-width="3.6" stroke-linecap="round"/>
+<text x="80" y="50" font-size="18" font-weight="600">Spotify</text>
+<text x="39" y="115" class="title" style="font-size:46px;letter-spacing:-2px">Between tracks.</text>
+<rect x="40" y="151" width="166" height="42" rx="21" fill="white"/>
+<path fill="#300713" d="M62 165v14l12-7Z"/>
+<text x="84" y="178" font-size="16" font-weight="600" style="fill:#300713">Open Spotify</text>
+{% else %}
+<rect width="778" height="224" fill="url(#ink)"/>
+<g clip-path="url(#cover)"><image x="23" y="23" width="178" height="178" href="data:image/{{'jpeg' if cover else 'webp'}};base64,{{cover or phones}}"/></g>
+<text x="232" y="47" class="small">{{state}}</text>
+<g transform="translate(698 39)" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"><path d="M0 5q14-5 25 1M-2-2q16-6 30 1M-4-9q18-7 35 1"/></g>
+{% if rows|length>1 %}
+{% for row in rows %}
+<path d="M232 {{61+loop.index0*49}}h512" stroke="#ffffff33"/>
+<text x="232" y="{{93+loop.index0*49}}" clip-path="url(#names)" font-size="20" font-weight="600">{{row.track_name|truncate(25,true,'…',0)|e}}</text>
+<text x="554" y="{{93+loop.index0*49}}" clip-path="url(#artists)" class="small">{{row.artist_name|truncate(21,true,'…',0)|e}}</text>
+{% endfor %}
+{% else %}
+<g clip-path="url(#wide)">
+<text x="232" y="98" class="title">{{rows[0].track_name|truncate(29,true,'…',0)|e}}</text>
+<text x="232" y="130" class="small" style="font-size:21px">{{rows[0].artist_name|truncate(40,true,'…',0)|e}}</text>
+</g>
+{% for h in wave %}
+<rect x="{{233+loop.index0*7}}" y="{{175-h/2}}" width="4" height="{{h}}" rx="2" fill="#ffffffdf" class="{{'wave' if live else ''}}" style="animation-delay:-{{loop.index0*71%1900}}ms"/>
+{% endfor %}
+{% endif %}
+{% endif %}
+</g>
+</svg>

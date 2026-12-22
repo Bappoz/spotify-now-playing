@@ -1,8 +1,8 @@
 # Dusk · Spotify for GitHub
 
-[![Listening room](https://spotify-now-playing-m4yj.onrender.com/api/orchestrator?theme=dusk)](https://spotify-now-playing-m4yj.onrender.com/redirect)
+[![Listening room](./preview-sound.svg)](https://spotify-now-playing-m4yj.onrender.com/redirect)
 
-Use `/api/orchestrator?theme=dusk` and link to `/redirect`. The unparameterized endpoint retains the classic theme. Set `MUSIC_FALLBACK_URL` to a Spotify profile to customize the idle redirect. Existing compact, colour and background parameters keep the classic widget.
+Use `/api/orchestrator?theme=sound` for album-derived colours, or `/api/orchestrator?theme=dusk` for the record player, and link to `/redirect`. The unparameterized endpoint retains the classic theme. Set `MUSIC_FALLBACK_URL` to a Spotify profile to customize the idle redirect. Existing compact, colour and background parameters keep the classic widget.
 
 Configure `SPOTIFY_CLIENT_ID`, `SPOTIFY_SECRET_ID` and `SPOTIFY_REFRESH_TOKEN` in your host. Grant both `user-read-currently-playing` and `user-read-recently-played`. Reauthorize if your host logs AuthenticationError. Never commit credentials.
 
