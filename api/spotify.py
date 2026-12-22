@@ -10,10 +10,9 @@ Requires environment variables:
 
 from __future__ import annotations
 
-import random
 import threading
 from base64 import b64encode
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 from typing import Any, Optional
 
 import requests
@@ -103,7 +102,6 @@ class SpotifyTokenManager:
                 data=data,
                 headers=headers,
                 timeout=10,
-                verify=False,
             )
             response.raise_for_status()
             result = response.json()
@@ -170,7 +168,7 @@ def _api_get(url: str, retry_on_auth_error: bool = True) -> dict[str, Any]:
     headers = {"Authorization": f"Bearer {token}"}
 
     try:
-        response = requests.get(url, headers=headers, timeout=10, verify=False)
+        response = requests.get(url, headers=headers, timeout=10)
 
         if response.status_code == 401 and retry_on_auth_error:
             # Token expired, refresh and retry once
@@ -281,63 +279,24 @@ def _extract_track_info(item: dict[str, Any], is_playing: bool) -> TrackInfo:
     )
 
 
-def get_now_playing() -> dict[str, Any]:
-    """
-    Get the currently playing or most recently played track from Spotify.
-    
-    Returns:
-        A normalized track object with the following structure:
-            - is_playing: bool - Whether the track is currently playing
-            - track_name: str - Name of the track
-            - artist_name: str - Name of the artist
-            - album_name: str - Name of the album
-            - album_art_url: str - URL to the album art
-            - track_url: str - URL to the track on Spotify
-            - artist_url: str - URL to the artist on Spotify
-            - audio_features: dict or None - Audio features (tempo, energy, etc.)
-    
-    Raises:
-        NoTracksError: If no tracks are available
-        APIError: If the API request fails
-    """
-    is_playing = False
-    item: Optional[dict[str, Any]] = None
-
-    # Try to get currently playing track
+def listening_queue() -> list[dict[str, Any]]:
+    """Return a live track or the three most recent plays, newest first."""
     try:
         data = _api_get(spotify_config.now_playing_url)
-        if data and "item" in data:
-            is_playing = data.get("is_playing", False)
-            item = data["item"]
-    except NoTracksError:
-        pass  # Fall through to get recent tracks
+        if data.get("is_playing") and data.get("item"):
+            return [asdict(_extract_track_info(data["item"], True))]
+    except (NoTracksError, APIError):
+        # A client with only history scope can still display recent plays.
+        pass
+    items = get_recent_tracks(limit=3).get("items", [])
+    return [asdict(_extract_track_info(row["track"], False))
+            for row in items if row.get("track")]
 
-    # If not currently playing, get from recently played
-    if item is None:
-        data = _api_get(f"{spotify_config.recently_played_url}?limit=10")
-        items = data.get("items", [])
 
-        if not items:
-            raise NoTracksError("Spotify")
-
-        # Pick a random recent track for variety
-        random_index = random.randint(0, len(items) - 1)
-        item = items[random_index]["track"]
-        is_playing = False
-
-    track_info = _extract_track_info(item, is_playing)
-
-    # Fetch audio features for BPM-synced animation
-    audio_features = get_audio_features(track_info.track_id)
-
-    # Return as dictionary for compatibility with existing code
-    return {
-        "is_playing": track_info.is_playing,
-        "track_name": track_info.track_name,
-        "artist_name": track_info.artist_name,
-        "album_name": track_info.album_name,
-        "album_art_url": track_info.album_art_url,
-        "track_url": track_info.track_url,
-        "artist_url": track_info.artist_url,
-        "audio_features": audio_features.to_dict() if audio_features else None,
-    }
+def get_now_playing() -> dict[str, Any]:
+    tracks = listening_queue()
+    if not tracks:
+        raise NoTracksError("Spotify")
+    first = tracks[0]
+    features = get_audio_features(first["track_id"])
+    return {**first, "audio_features": features.to_dict() if features else None}

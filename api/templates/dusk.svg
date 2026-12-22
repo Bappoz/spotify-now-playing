@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 778 224" width="778" height="224" role="img" aria-label="{{state}}">
+<title>{{state}}{% for row in rows %} · {{row.track_name|e}} — {{row.artist_name|e}}{% endfor %}</title>
+<style>
+text{font-family:system-ui,sans-serif;fill:#fff2dd}
+.label{font: bold 15px monospace;letter-spacing:2px;fill:#ffaf79}
+.artist{fill:#bcbada}
+@media(prefers-reduced-motion:no-preference){
+.spin{transform-origin:162px 112px;animation:spin 12s linear infinite}
+.pulse{transform-box:fill-box;transform-origin:center;animation:beat .72s ease-in-out infinite alternate}
+@keyframes beat{to{transform:scaleY(.24)}} @keyframes spin{to{transform:rotate(360deg)}}
+}
+</style>
+<defs>
+<linearGradient id="sky" x2="1" y2=".5"><stop stop-color="#673776"/><stop offset=".6" stop-color="#14152d"/></linearGradient>
+<linearGradient id="sunset" x2="0" y2="1"><stop stop-color="#452771"/><stop offset=".58" stop-color="#f16070"/><stop offset="1" stop-color="#ffbc72"/></linearGradient>
+<clipPath id="sleeve"><rect x="26" y="30" width="164" height="164" rx="6"/></clipPath>
+<clipPath id="name"><rect x="278" width="294" height="224"/></clipPath>
+<clipPath id="artist"><rect x="584" width="170" height="224"/></clipPath>
+<clipPath id="wide"><rect x="278" width="476" height="224"/></clipPath>
+</defs>
+<rect x="1" y="1" width="776" height="222" rx="16" fill="url(#sky)" stroke="#383959" stroke-width="2"/>
+<g class="{{'spin' if live else ''}}">
+<circle cx="162" cy="112" r="83" fill="#09091a"/>
+{% for r in range(35,83,4) %}<circle cx="162" cy="112" r="{{r}}" stroke="#292641" fill="none"/>{% endfor %}
+<path fill="#d0bafa" opacity=".19" d="M162 112l32 -76 24 16zM162 112l-32 76 -24 -16z"/>
+<circle cx="162" cy="112" r="33" fill="#ffaf79"/>
+</g>
+<g clip-path="url(#sleeve)">
+<rect x="26" y="30" width="164" height="164" fill="url(#sunset)"/>
+<circle cx="108" cy="124" r="40" fill="#ffde93"/>
+<path fill="#562653" d="M26 125h164v5H26zm0 13h164v7H26z"/>
+<path fill="#181531" d="M26 130l30 16 65 13 69-29v64H26Z"/>
+<path fill="#ffecbe" d="M58 56h4v5h5v4h-5v5h-4v-5h-5v-4h5zM151 81h4v4h-4z"/>
+{% if cover %}<image href="data:image/jpeg;base64,{{cover}}" x="26" y="30" width="164" height="164"/>{% endif %}
+</g>
+<text x="278" y="44" class="label">{{state|upper}}</text>
+{% if rows|length > 1 %}
+{% for row in rows %}
+<path d="M278 {{59+loop.index0*49}}h474" stroke="#383959"/>
+<text x="278" y="{{90+loop.index0*49}}" clip-path="url(#name)" font-size="19" font-weight="650">{{row.track_name|truncate(24,true,'…',0)|e}}</text>
+<text x="584" y="{{90+loop.index0*49}}" clip-path="url(#artist)" font-size="16" class="artist">{{row.artist_name|truncate(16,true,'…',0)|e}}</text>
+{% endfor %}
+{% else %}
+<g clip-path="url(#wide)">
+<text x="278" y="96" font-size="29" font-weight="700">{{rows[0].track_name|truncate(27,true,'…',0)|e if rows else 'Between tracks'}}</text>
+<text x="278" y="129" font-size="20" class="artist">{{rows[0].artist_name|truncate(39,true,'…',0)|e if rows else 'Open Spotify'}}</text>
+</g>
+{% for i in range(59) %}
+{% set h = 6 + ((i*i*7 + i*11) % 33) %}
+<rect x="{{278+i*8}}" y="{{173-h/2}}" width="4" height="{{h}}" rx="2" fill="{{'#ffaf79' if i<40 else '#af96dd'}}" class="{{'pulse' if live else ''}}" style="animation-delay:-{{i*137%1400}}ms"/>
+{% endfor %}
+{% endif %}
+</svg>

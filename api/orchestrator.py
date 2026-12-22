@@ -14,10 +14,9 @@ from io import BytesIO
 from typing import Any, Optional, Tuple
 
 import requests
-import urllib3
 from base64 import b64encode
 
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
 from colorthief import ColorThief
 from flask import Flask, Response, render_template, request, redirect
 
@@ -61,7 +60,7 @@ class ImageData:
         """Fetch image bytes from URL."""
         if self._bytes is None:
             try:
-                response = requests.get(self.url, timeout=10, verify=False)
+                response = requests.get(self.url, timeout=10)
                 response.raise_for_status()
                 self._bytes = response.content
             except requests.RequestException as e:
@@ -596,8 +595,11 @@ def make_error_svg(message: str, status_code: int = 500) -> Response:
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
 @app.route("/with_parameters")
-def catch_all(path: str) -> Response:
+def catch_all(path: str = "") -> Response:
     """Main route handler - serves the SVG widget."""
+    if request.args.get("theme") == "dusk":
+        from .dusk import widget
+        return widget()
     # Validate and sanitize color parameters
     raw_background = request.args.get("background_color", "")
     raw_border = request.args.get("border_color", "")
@@ -652,14 +654,14 @@ def preview_page() -> Response:
 def redirect_to_song() -> Response:
     """Redirect to the currently playing song."""
     # Default fallback URL (e.g., project repository)
-    fallback_url = "https://github.com/novatorem/novatorem"
+    fallback_url = os.getenv("MUSIC_FALLBACK_URL", "https://open.spotify.com/")
 
     try:
-        service_name, service = get_active_service()
-        track_data = service.get_now_playing()
-        track_url = track_data.get("track_url")
+        from .dusk import queue
+        _, tracks = queue()
+        track_url = tracks[0].get("track_url") if tracks else None
         
-        if track_url:
+        if track_url and track_url.startswith(("https://open.spotify.com/", "https://www.last.fm/", "https://last.fm/")):
             return redirect(track_url)
     except Exception:
         # In case of any error (service not configured, API error), use fallback

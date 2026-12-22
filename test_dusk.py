@@ -1,0 +1,80 @@
+import unittest
+import xml.etree.ElementTree as ET
+from unittest.mock import patch
+
+from api import dusk, spotify
+from api.exceptions import NoTracksError, AuthenticationError
+from api.orchestrator import app
+
+
+def song(name):
+    return {"name": name, "artists": [{"name": "A & B"}],
+            "external_urls": {"spotify": "https://open.spotify.com/track/example"}}
+
+
+class TestDusk(unittest.TestCase):
+    def setUp(self):
+        dusk._snapshot = None
+        self.client = app.test_client()
+        for provider, flag in [(dusk.spotify, True), (dusk.lastfm, False)]:
+            config = patch.object(provider, "is_configured", return_value=flag)
+            config.start()
+            self.addCleanup(config.stop)
+
+    def view(self):
+        response = self.client.get("/api/orchestrator?theme=dusk")
+        self.assertEqual(response.status_code, 200)
+        ET.fromstring(response.data)
+        return response.get_data(as_text=True)
+
+    @patch.object(spotify, "_api_get")
+    def test_live(self, get):
+        get.return_value = {"item": song("Rock & <roll>"), "is_playing": True}
+        svg = self.view()
+        self.assertIn("NOW PLAYING", svg)
+        self.assertIn("Rock &amp; &lt;roll&gt;", svg)
+        self.assertEqual(get.call_count, 1)
+        self.assertEqual(self.client.get("/redirect").location, "https://open.spotify.com/track/example")
+
+    @patch.object(spotify, "_api_get")
+    def test_history(self, get):
+        for current in (NoTracksError("Spotify"), {"item": song("Paused"), "is_playing": False}):
+            dusk._snapshot = None
+            get.side_effect = [current, {"items": [{"track": song(x)} for x in ("Alpha", "Beta", "Gamma")]}]
+            svg = self.view()
+            self.assertIn("RECENTLY PLAYED", svg)
+            self.assertLess(svg.index("Alpha"), svg.index("Beta"))
+            self.assertIn("Gamma", svg)
+            self.assertNotIn("Paused", svg)
+
+    @patch.object(spotify, "_api_get")
+    def test_unavailable(self, get):
+        get.side_effect = AuthenticationError("Spotify", "sensitive")
+        svg = self.view()
+        self.assertNotIn("sensitive", svg)
+        self.assertIn("Between tracks", svg)
+        self.assertIn("open.spotify.com", self.client.get("/redirect").location)
+
+    @patch.object(spotify, "_api_get")
+    def test_outage_never_claims_live(self, get):
+        get.side_effect = [{"item": song("Wave"), "is_playing": True}, AuthenticationError("Spotify")]
+        with patch.object(dusk,"monotonic",side_effect=[2, 80]):
+            self.view()
+            self.assertIn("LAST SEEN", self.view())
+
+    @patch.object(spotify, "_api_get")
+    def test_empty(self, get):
+        get.side_effect = [NoTracksError("Spotify"), {"items": []}]
+        self.assertIn("Between tracks", self.view())
+
+    @patch("api.dusk.requests.get")
+    def test_untrusted_cover(self, get):
+        self.assertIsNone(dusk.artwork("https://example.org/cover.jpg"))
+        get.assert_not_called()
+
+    @patch("api.dusk.requests.get")
+    def test_large_cover(self, get):
+        response = get.return_value.__enter__.return_value
+        response.status_code = 200
+        response.iter_content.return_value = [b"a"*65536]*80
+        self.assertIsNone(dusk.artwork("https://i.scdn.co/large"))
