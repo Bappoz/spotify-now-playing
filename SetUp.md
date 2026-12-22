@@ -25,59 +25,14 @@ Press **Ctrl+C** to stop the server. Pass `--no-open` to skip opening the browse
 
 ## Option 1: Spotify API (Recommended)
 
-### Spotify API App
+### Reauthorize Spotify
 
-- Create a [Spotify Application](https://developer.spotify.com/dashboard/applications)
-- Take note of:
-  - `Client ID`
-  - `Client Secret`
-- Click on **Edit Settings**
-- In **Redirect URIs**:
-  - Add `https://example.com/callback`
+1. In the [Spotify developer dashboard](https://developer.spotify.com/dashboard), open the app used by your host. Register exactly `http://127.0.0.1:43819/callback` as a redirect URI and save it.
+2. In a private terminal in this checkout, run `python -m pip install requests` in a virtual environment if needed, then `python authorize.py`. Enter the app ID and secret locally and approve both listening permissions in your browser.
+3. Copy the token shown in your terminal into `SPOTIFY_REFRESH_TOKEN` in the host's environment. Verify that `SPOTIFY_CLIENT_ID` and `SPOTIFY_SECRET_ID` match the same app. Never share the token or commit credentials.
+4. Deploy the latest main branch. Open `/api/orchestrator?theme=sound` while playing a track, then again after pausing and waiting for the cache to expire. Expect up to three recent tracks if your account has listening history.
 
-## Refresh Token
-
-### Powershell
-
-<details>
-
-<summary>Script to complete this section</summary>
-
-```powershell
-$ClientId = Read-Host "Client ID"
-$ClientSecret = Read-Host "Client Secret"
-
-Start-Process "https://accounts.spotify.com/authorize?client_id=$ClientId&response_type=code&scope=user-read-currently-playing,user-read-recently-played&redirect_uri=https://example.com/callback"
-
-$Code = Read-Host "Please insert everything after 'https://example.com/callback?code='"
-
-$ClientBytes = [System.Text.Encoding]::UTF8.GetBytes("${ClientId}:${ClientSecret}")
-$EncodedClientInfo =[Convert]::ToBase64String($ClientBytes)
-
-curl -X POST -H "Content-Type: application/x-www-form-urlencoded" -H "Authorization: Basic $EncodedClientInfo" -d "grant_type=authorization_code&redirect_uri=https://example.com/callback&code=$Code" https://accounts.spotify.com/api/token
-```
-
-</details>
-
-### Manual
-
-- Navigate to the following URL:
-
-```
-https://accounts.spotify.com/authorize?client_id={SPOTIFY_CLIENT_ID}&response_type=code&scope=user-read-currently-playing,user-read-recently-played&redirect_uri=https://example.com/callback
-```
-
-- After logging in, save the {CODE} portion of: `https://example.com/callback?code={CODE}`
-
-- Create a string combining `{SPOTIFY_CLIENT_ID}:{SPOTIFY_CLIENT_SECRET}` (e.g. `5n7o4v5a3t7o5r2e3m1:5a8n7d3r4e2w5n8o2v3a7c5`) and **encode** into [Base64](https://base64.io/).
-
-- Then run a [curl command](https://httpie.org/run) in the form of:
-
-```sh
-curl -X POST -H "Content-Type: application/x-www-form-urlencoded" -H "Authorization: Basic {BASE64}" -d "grant_type=authorization_code&redirect_uri=https://example.com/callback&code={CODE}" https://accounts.spotify.com/api/token
-```
-
-- Save the Refresh token
+The helper uses Spotify's [Authorization Code flow](https://developer.spotify.com/documentation/web-api/tutorials/code-flow) and a [loopback redirect](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri). It does not write any credentials to disk.
 
 ---
 
