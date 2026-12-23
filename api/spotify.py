@@ -293,6 +293,42 @@ def listening_queue() -> list[dict[str, Any]]:
             for row in items if row.get("track")]
 
 
+def listening_history(limit: int = 10) -> dict[str, Any]:
+    """Return the live track, if any, and the latest distinct plays, newest first."""
+    live = None
+    try:
+        data = _api_get(spotify_config.now_playing_url)
+        if data.get("is_playing") and data.get("item"):
+            live = _play(data["item"])
+    except (NoTracksError, APIError):
+        pass  # History alone is still worth showing.
+    seen = {live["url"]} if live else set()
+    tracks = []
+    # Repeats collapse into one row, so ask for more than we return.
+    for row in get_recent_tracks(limit=50).get("items", []):
+        play = _play(row.get("track") or {}, row.get("played_at"))
+        if not play["name"] or play["url"] in seen:
+            continue
+        seen.add(play["url"])
+        tracks.append(play)
+        if len(tracks) == limit:
+            break
+    return {"playing": live, "tracks": tracks}
+
+
+def _play(item: dict[str, Any], played_at: Optional[str] = None) -> dict[str, Any]:
+    """Public fields of one play. Covers stay on Spotify's servers."""
+    images = item.get("album", {}).get("images", [])
+    return {
+        "name": item.get("name", ""),
+        "artist": ", ".join(a["name"] for a in item.get("artists", []) if a.get("name")),
+        "album": item.get("album", {}).get("name", ""),
+        "url": item.get("external_urls", {}).get("spotify", ""),
+        "cover": images[min(1, len(images) - 1)]["url"] if images else "",
+        "played_at": played_at,
+    }
+
+
 def get_now_playing() -> dict[str, Any]:
     tracks = listening_queue()
     if not tracks:

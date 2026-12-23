@@ -49,6 +49,27 @@ def _refresh():
     return "Listening room", []
 
 
+_history = None
+_history_lock = Lock()
+
+
+def history():
+    """Latest plays for the /api/recent feed, refreshed at most once a minute."""
+    global _history
+    with _history_lock:
+        now = monotonic()
+        if _history and now - _history[0] < 60:
+            return _history[1]
+        try:
+            if spotify.is_configured():
+                _history = (now, spotify.listening_history())
+                return _history[1]
+        except (MusicWidgetError, KeyError, TypeError, ValueError, AttributeError) as error:
+            current_app.logger.warning("History unavailable (%s)", type(error).__name__)
+        # Older plays are still true during an outage; a live track may not be.
+        return {**_history[1], "playing": None} if _history else None
+
+
 @lru_cache(maxsize=12)
 def artwork(url):
     parsed = urlsplit(url)

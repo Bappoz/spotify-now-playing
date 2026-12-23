@@ -6,6 +6,8 @@ Use `/api/orchestrator?theme=sound` for album-derived colours, or `/api/orchestr
 
 Configure `SPOTIFY_CLIENT_ID`, `SPOTIFY_SECRET_ID` and `SPOTIFY_REFRESH_TOKEN` in your host. Grant both `user-read-currently-playing` and `user-read-recently-played`. [Reauthorize locally](./SetUp.md#reauthorize-spotify) if your host logs AuthenticationError. Never commit credentials.
 
+`/api/recent` returns the live track and the ten latest distinct plays as JSON, for pages that draw their own list.
+
 The record spins only during playback. Paused or idle players show up to three recent plays, newest first. The widget can fall back to a configured Last.fm account, then the last response in the current worker for up to one hour, then a neutral sleeve. GitHub may cache images. Test locally with `python -m unittest`.
 
 ## Original Novatorem project
