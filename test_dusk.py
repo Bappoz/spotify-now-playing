@@ -104,3 +104,60 @@ class TestDusk(unittest.TestCase):
         self.assertNotIn(b"#69091e", data)
         self.assertIn(b"A &lt; B", data)
         self.assertIn(b'class="wave"', data)
+
+
+class TestRecent(unittest.TestCase):
+    def setUp(self):
+        dusk._history = None
+        self.client = app.test_client()
+        config = patch.object(dusk.spotify, "is_configured", return_value=True)
+        config.start()
+        self.addCleanup(config.stop)
+
+    @staticmethod
+    def play(name, minute=0):
+        track = {"name": name, "artists": [{"name": "A"}, {"name": "B"}],
+                 "album": {"name": "LP", "images": [{"url": "big"}, {"url": "mid"}, {"url": "small"}]},
+                 "external_urls": {"spotify": "https://open.spotify.com/track/" + name}}
+        return {"track": track, "played_at": f"2026-12-22T10:{minute:02}:00Z"}
+
+    @patch.object(spotify, "_api_get")
+    def test_distinct_plays_newest_first(self, get):
+        rows = [self.play(n, 50 - i) for i, n in enumerate(["live", "x", "x", "y", "x", *map(str, range(20))])]
+        get.side_effect = [{"is_playing": True, "item": self.play("live")["track"]}, {"items": rows}]
+        response = self.client.get("/api/recent")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Access-Control-Allow-Origin"], "*")
+        data = response.get_json()
+        self.assertEqual(data["playing"]["name"], "live")
+        self.assertEqual([t["name"] for t in data["tracks"]], ["x", "y", *map(str, range(8))])
+        self.assertEqual(data["tracks"][0], {
+            "name": "x", "artist": "A, B", "album": "LP", "cover": "mid",
+            "url": "https://open.spotify.com/track/x", "played_at": "2026-12-22T10:49:00Z"})
+        self.client.get("/api/recent")
+        self.assertEqual(get.call_count, 2)  # second visit came from the cache
+
+    @patch.object(spotify, "_api_get")
+    def test_outage_keeps_history_but_not_the_live_track(self, get):
+        get.side_effect = [{"is_playing": True, "item": self.play("live")["track"]},
+                           {"items": [self.play("x")]}, AuthenticationError("Spotify", "sensitive")]
+        with patch.object(dusk, "monotonic", side_effect=[2, 80]):
+            self.client.get("/api/recent")
+            response = self.client.get("/api/recent")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.get_json()["playing"])
+        self.assertEqual(response.get_json()["tracks"][0]["name"], "x")
+
+    @patch.object(spotify, "_api_get")
+    def test_never_worked(self, get):
+        get.side_effect = AuthenticationError("Spotify", "sensitive")
+        response = self.client.get("/api/recent")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.get_json(), {"playing": None, "tracks": []})
+        self.assertNotIn(b"sensitive", response.data)
+
+    @patch.object(spotify, "_api_get")
+    def test_local_files_without_cover_or_link(self, get):
+        get.side_effect = [NoTracksError("Spotify"), {"items": [{"track": {"name": "tape"}}, {"track": None}]}]
+        self.assertEqual(self.client.get("/api/recent").get_json()["tracks"], [
+            {"name": "tape", "artist": "", "album": "", "url": "", "cover": "", "played_at": None}])

@@ -633,6 +633,18 @@ def catch_all(path: str = "") -> Response:
     return resp
 
 
+@app.route("/api/recent")
+def recent_plays() -> Response:
+    """The latest plays as JSON, readable from any website."""
+    from .dusk import history
+    data = history()
+    response = Response(json.dumps(data or {"playing": None, "tracks": []}, ensure_ascii=False),
+                        status=200 if data else 503, mimetype="application/json")
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Cache-Control"] = "public, max-age=60" if data else "no-store"
+    return response
+
+
 @app.route("/preview")
 def preview_page() -> Response:
     """Serve the preview page for local development."""
